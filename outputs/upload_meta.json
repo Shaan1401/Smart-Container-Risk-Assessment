@@ -1,0 +1,13 @@
+{
+  "original_filename": "Real_Time_Data.csv",
+  "saved_as": "predictions_20260307_125556.csv",
+  "uploaded_at": "2026-03-07 12:55:56",
+  "row_count": 8481,
+  "summary": {
+    "total": 8481,
+    "critical": 73,
+    "low_risk": 1760,
+    "clear": 6648,
+    "anomalies": 379
+  }
+}

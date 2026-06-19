@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>SmartContainer Risk Engine v2</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@400;700;800&family=Barlow:wght@300;400;500&display=swap');
+:root,[data-theme="dark"]{--bg:#060a12;--bg2:#0b1220;--bg3:#101828;--border:#182540;--text:#c8d8f0;--text2:#8aaace;--muted:#4a6585;--shadow:0 4px 24px rgba(0,0,0,.5);--topbar:linear-gradient(90deg,#0a1020,#080e1c);--inp:#0b1220;--th:rgba(41,121,255,.04);--rc:rgba(229,57,53,.04);}
+[data-theme="light"]{--bg:#eef2f9;--bg2:#fff;--bg3:#e4eaf5;--border:#ccd6e8;--text:#1a2840;--text2:#3a5070;--muted:#7a90b0;--shadow:0 2px 14px rgba(0,0,0,.08);--topbar:linear-gradient(90deg,#1e3a6e,#162d58);--inp:#f5f8fd;--th:rgba(41,121,255,.04);--rc:rgba(229,57,53,.04);}
+:root{--crit:#e53935;--low:#fb8c00;--clr:#00c97a;--acc:#2979ff;--pur:#9c6bff;--cyn:#00bcd4;}
+[data-theme="light"] .kpi.crit{background:rgba(229,57,53,.06)!important}
+[data-theme="light"] .kpi.low{background:rgba(251,140,0,.06)!important}
+[data-theme="light"] .kpi.clr{background:rgba(0,201,122,.06)!important}
+[data-theme="light"] .l1{color:#fff!important}
+[data-theme="light"] .l2{color:rgba(255,255,255,.55)!important}
+[data-theme="light"] .nav-btn{color:rgba(255,255,255,.65)!important}
+[data-theme="light"] .nav-btn.active,[data-theme="light"] .nav-btn:hover{color:#fff!important;background:rgba(255,255,255,.15)!important;border-color:rgba(255,255,255,.4)!important}
+[data-theme="light"] .upload-file,[data-theme="light"] .upload-time,[data-theme="light"] .live-badge{color:rgba(255,255,255,.85)!important}
+[data-theme="light"] .tb-btn{color:rgba(255,255,255,.85)!important;background:rgba(255,255,255,.12)!important;border-color:rgba(255,255,255,.28)!important}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Barlow',sans-serif;font-size:13px;min-height:100vh;transition:background .22s,color .22s}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 22px;background:var(--topbar);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:200;gap:14px}
+.logo{display:flex;align-items:center;gap:11px;flex-shrink:0}
+.l1{font-family:'Barlow Condensed',sans-serif;font-size:1rem;font-weight:800;color:#fff;letter-spacing:2.5px}
+.l2{font-size:.55rem;letter-spacing:3px;text-transform:uppercase;color:rgba(200,216,240,.5)}
+.nav{display:flex;gap:2px}
+.nav-btn{background:none;border:1px solid transparent;border-radius:5px;padding:5px 11px;color:rgba(200,216,240,.55);cursor:pointer;font-size:.7rem;font-family:'Barlow',sans-serif;transition:all .15s}
+.nav-btn:hover,.nav-btn.active{border-color:rgba(255,255,255,.28);color:#fff;background:rgba(255,255,255,.09)}
+.tr{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.uinfo{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.uf{font-family:'Share Tech Mono';font-size:.61rem;color:rgba(255,255,255,.78)}
+.ut{font-family:'Share Tech Mono';font-size:.56rem;color:rgba(255,255,255,.4)}
+.live{display:flex;align-items:center;gap:4px;font-size:.61rem;letter-spacing:2px;color:rgba(255,255,255,.75)}
+.ldot{width:6px;height:6px;background:var(--clr);border-radius:50%;box-shadow:0 0 7px var(--clr);animation:blink 1.8s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.15}}
+.tb-btn{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.22);border-radius:5px;padding:5px 10px;color:rgba(255,255,255,.78);font-size:.68rem;cursor:pointer;font-family:'Barlow',sans-serif;transition:all .18s}
+.tb-btn:hover{background:rgba(255,255,255,.18)}
+.main{padding:16px 22px;max-width:1800px;margin:0 auto}
+.slbl{font-family:'Barlow Condensed',sans-serif;font-size:.59rem;font-weight:700;letter-spacing:4px;text-transform:uppercase;color:var(--muted);margin-bottom:9px}
+.page{display:none}.page.active{display:block}
+.kgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-bottom:14px}
+.kpi{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:15px 17px;position:relative;overflow:hidden;box-shadow:var(--shadow);transition:transform .18s;animation:fu .3s ease both}
+.kpi:hover{transform:translateY(-2px)}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:10px 10px 0 0}
+.kpi.total::before{background:linear-gradient(90deg,var(--acc),var(--pur))}
+.kpi.crit::before{background:var(--crit)}.kpi.low::before{background:var(--low)}
+.kpi.clr::before{background:var(--clr)}.kpi.anom::before{background:var(--pur)}
+.kv{font-family:'Share Tech Mono';font-size:2rem;line-height:1;letter-spacing:-1px}
+.kpi.total .kv{color:#7ab3ff}.kpi.crit .kv{color:var(--crit)}.kpi.low .kv{color:var(--low)}.kpi.clr .kv{color:var(--clr)}.kpi.anom .kv{color:var(--pur)}
+.klbl{font-size:.62rem;letter-spacing:1.8px;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.kpct{font-size:.59rem;font-family:'Share Tech Mono';color:var(--muted);margin-top:2px}
+.kpi:nth-child(1){animation-delay:.04s}.kpi:nth-child(2){animation-delay:.08s}.kpi:nth-child(3){animation-delay:.12s}.kpi:nth-child(4){animation-delay:.16s}.kpi:nth-child(5){animation-delay:.2s}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:14px}
+.mc{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px 15px;text-align:center;box-shadow:var(--shadow)}
+.mv{font-family:'Share Tech Mono';font-size:1.7rem;font-weight:700;line-height:1}
+.mv.g{color:var(--clr)}.mv.r{color:var(--crit)}.mv.b{color:#60a5fa}
+.mlbl{font-size:.59rem;letter-spacing:1.8px;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.msub{font-size:.57rem;color:var(--muted);opacity:.6;margin-top:2px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:15px;box-shadow:var(--shadow)}
+.ctitle{font-family:'Barlow Condensed',sans-serif;font-size:.62rem;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:11px}
+.r-map{display:grid;grid-template-columns:1fr 210px;gap:11px;margin-bottom:11px}
+.r-charts{display:grid;grid-template-columns:1fr 1fr 235px;gap:11px;margin-bottom:11px}
+#wmap{width:100%;height:318px}
+.cpath{stroke-width:.35;cursor:pointer;transition:opacity .12s}
+[data-theme="dark"] .cpath{stroke:#182540}[data-theme="light"] .cpath{stroke:#c8d8f0}
+.cpath:hover{stroke:#fff!important;stroke-width:1.1!important;opacity:.76}
+.mtt{position:fixed;background:rgba(5,8,18,.97);border:1px solid #1e2e4a;border-radius:8px;padding:10px 14px;pointer-events:none;font-size:.73rem;z-index:1000;min-width:182px;backdrop-filter:blur(10px);display:none;color:#c8d8f0}
+.ttc{font-family:'Barlow Condensed',sans-serif;font-size:1rem;font-weight:700;color:#fff;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(255,255,255,.1)}
+.ttr{display:flex;justify-content:space-between;gap:16px;margin-bottom:3px}
+.ttl{color:#8aaace}.ttv{font-family:'Share Tech Mono';font-weight:700}
+.mleg{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:.62rem;color:var(--muted);flex-wrap:wrap}
+.ldot2{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+.dwrap{position:relative;display:flex;justify-content:center;margin-bottom:8px}
+.dcent{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+.dcn{font-family:'Share Tech Mono';font-size:1.2rem;color:var(--text)}
+.dcl{font-size:.52rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.dlr{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;font-size:.7rem}
+.dld{width:7px;height:7px;border-radius:50%;margin-right:6px;flex-shrink:0}
+.dlc{font-family:'Share Tech Mono';color:var(--muted);font-size:.66rem}
+.fir{margin-bottom:8px}
+.fih{display:flex;justify-content:space-between;margin-bottom:3px;font-size:.7rem}
+.fin{color:var(--text)}.fip{font-family:'Share Tech Mono';color:var(--muted)}
+.fit{background:var(--bg3);border-radius:3px;height:7px;overflow:hidden;border:1px solid var(--border)}
+.fib{height:100%;border-radius:3px;transition:width 1s cubic-bezier(.16,1,.3,1)}
+.hrow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.hname{font-family:'Share Tech Mono';font-size:.62rem;width:72px;color:var(--muted);text-align:right;flex-shrink:0}
+.htrack{flex:1;background:var(--bg3);border-radius:3px;height:16px;overflow:hidden;border:1px solid var(--border)}
+.hfill{height:100%;border-radius:3px;display:flex;align-items:center;padding-left:7px;transition:width 1s cubic-bezier(.16,1,.3,1)}
+.hscore{font-family:'Share Tech Mono';font-size:.62rem;white-space:nowrap}
+.hct{font-family:'Share Tech Mono';font-size:.62rem;width:34px;text-align:right;color:var(--muted);flex-shrink:0}
+.rsd-chart{display:flex;align-items:flex-end;gap:0;height:86px;border-bottom:1px solid var(--border);padding-top:4px}
+.rsd-col{flex:1;display:flex;flex-direction:column;align-items:center;cursor:pointer;position:relative}
+.rsd-bar{width:100%;border-radius:2px 2px 0 0;transition:height .9s ease}
+.rsd-col:hover .rsd-bar{filter:brightness(1.3)}
+.rsd-tip{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);background:rgba(5,8,18,.97);border:1px solid var(--border);border-radius:4px;padding:3px 7px;font-size:.6rem;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:10;font-family:'Share Tech Mono';color:#fff}
+.rsd-col:hover .rsd-tip{opacity:1}
+.rsd-xl{display:flex;justify-content:space-between;margin-top:3px;font-size:.53rem;color:var(--muted);font-family:'Share Tech Mono'}
+.rsd-zn{display:flex;gap:10px;margin-top:7px;flex-wrap:wrap}
+.rsd-z{display:flex;align-items:center;gap:4px;font-size:.63rem;color:var(--muted)}
+.rsd-zd{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.rsd-sm{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}
+.rsd-sb{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:6px;text-align:center}
+.rsd-sv{font-family:'Share Tech Mono';font-size:.88rem;font-weight:700}
+.rsd-sl{font-size:.57rem;color:var(--muted);margin-top:2px}
+.ahdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cbadge{background:rgba(229,57,53,.08);border:1px solid rgba(229,57,53,.32);color:var(--crit);border-radius:20px;padding:3px 12px;font-family:'Share Tech Mono';font-size:.7rem}
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(305px,1fr));gap:9px}
+.acard{background:rgba(229,57,53,.05);border:1px solid rgba(229,57,53,.17);border-radius:8px;padding:12px;transition:border-color .18s;animation:fu .28s ease both}
+.acard:hover{border-color:rgba(229,57,53,.42)}
+.atop{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.aid{font-family:'Share Tech Mono';font-size:.78rem;color:var(--text)}
+.asc{font-family:'Share Tech Mono';font-size:1rem;color:var(--crit)}
+.asc span{font-size:.55rem;color:var(--muted)}
+.tags{display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap}
+.tag{font-size:.56rem;letter-spacing:.3px;text-transform:uppercase;padding:2px 6px;border-radius:3px;font-weight:600}
+.tc{background:rgba(229,57,53,.14);color:var(--crit);border:1px solid rgba(229,57,53,.3)}
+.ta{background:rgba(156,107,255,.14);color:var(--pur);border:1px solid rgba(156,107,255,.3)}
+.tp{background:rgba(41,121,255,.1);color:#6ea8ff;border:1px solid rgba(41,121,255,.25)}
+.tg{background:rgba(0,188,212,.1);color:var(--cyn);border:1px solid rgba(0,188,212,.25)}
+.aex{font-size:.7rem;color:var(--text2);line-height:1.5}
+.amet{display:flex;gap:9px;margin-top:5px;font-size:.6rem;color:var(--muted)}
+.sbar{height:2px;background:rgba(229,57,53,.1);border-radius:1px;margin-top:8px}
+.sbf{height:100%;background:linear-gradient(90deg,#ff8a80,#e53935);border-radius:1px}
+.cgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:16px}
+.ccard{border-radius:8px;padding:12px;text-align:center}
+.cc-ca{background:rgba(229,57,53,.07);border:1px solid rgba(229,57,53,.2)}
+.cc-co{background:rgba(255,100,100,.04);border:1px solid rgba(229,57,53,.12)}
+.cc-ga{background:rgba(156,107,255,.07);border:1px solid rgba(156,107,255,.2)}
+.cc-go{background:rgba(0,201,122,.05);border:1px solid rgba(0,201,122,.15)}
+.cv{font-family:'Share Tech Mono';font-size:1.45rem;margin-bottom:3px}
+.cl{font-size:.59rem;letter-spacing:1.8px;text-transform:uppercase;color:var(--muted)}
+.cd{font-size:.62rem;color:var(--muted);margin-top:5px;line-height:1.4}
+.swgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(295px,1fr));gap:9px}
+.swcard{background:rgba(156,107,255,.05);border:1px solid rgba(156,107,255,.18);border-radius:8px;padding:12px;animation:fu .28s ease both}
+.swcard:hover{border-color:rgba(156,107,255,.42)}
+.tctrl{display:flex;align-items:center;gap:6px;margin-bottom:9px;flex-wrap:wrap}
+.srch{background:var(--inp);border:1px solid var(--border);border-radius:6px;padding:6px 10px;color:var(--text);font-family:'Barlow',sans-serif;font-size:.75rem;outline:none;width:185px;transition:border-color .18s}
+.srch:focus{border-color:var(--acc)}
+.fbtn{background:var(--bg2);border:1px solid var(--border);border-radius:5px;padding:5px 9px;color:var(--muted);font-size:.66rem;cursor:pointer;transition:all .15s;font-family:'Barlow',sans-serif}
+.fbtn:hover{border-color:var(--acc);color:#7ab3ff}
+.fbtn.on{border-color:var(--acc);color:#7ab3ff;background:rgba(41,121,255,.1)}
+.fbtn.fc.on{border-color:var(--crit);color:var(--crit);background:rgba(229,57,53,.08)}
+.fbtn.fl.on{border-color:var(--low);color:var(--low);background:rgba(251,140,0,.08)}
+.fbtn.fg.on{border-color:var(--clr);color:var(--clr);background:rgba(0,201,122,.08)}
+.rct{font-family:'Share Tech Mono';font-size:.62rem;color:var(--muted)}
+.dlks{margin-left:auto;display:flex;gap:5px}
+.dlk{background:var(--bg3);border:1px solid var(--border);border-radius:5px;padding:5px 10px;color:#6ea8ff;font-size:.66rem;text-decoration:none;font-family:'Barlow',sans-serif;transition:all .15s;white-space:nowrap}
+.dlk:hover{border-color:var(--acc);background:rgba(41,121,255,.1)}
+.twrap{overflow:auto;border-radius:8px;border:1px solid var(--border);max-height:500px}
+table{width:100%;border-collapse:collapse;font-size:.71rem}
+th{background:var(--bg3);color:var(--muted);font-size:.56rem;letter-spacing:1.8px;text-transform:uppercase;padding:8px 9px;text-align:left;font-weight:600;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;z-index:5}
+td{padding:6px 9px;border-bottom:1px solid var(--border);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--th)}
+tr.rc td{background:var(--rc)}
+.lv{display:inline-block;border-radius:3px;padding:2px 6px;font-size:.57rem;font-weight:700;letter-spacing:.4px;text-transform:uppercase}
+.lvc{background:rgba(229,57,53,.12);color:var(--crit);border:1px solid rgba(229,57,53,.28)}
+.lvl{background:rgba(251,140,0,.1);color:var(--low);border:1px solid rgba(251,140,0,.28)}
+.lvg{background:rgba(0,201,122,.1);color:var(--clr);border:1px solid rgba(0,201,122,.22)}
+.rsc{color:var(--crit);font-family:'Share Tech Mono';font-weight:700}
+.rsl{color:var(--low);font-family:'Share Tech Mono';font-weight:700}
+.rsg{color:var(--clr);font-family:'Share Tech Mono'}
+.any{color:var(--pur);font-family:'Share Tech Mono';font-size:.67rem}
+.ann{color:var(--muted);font-family:'Share Tech Mono';font-size:.67rem}
+.ec{max-width:290px;overflow:hidden;text-overflow:ellipsis;color:var(--text2);font-size:.66rem}
+.mo{font-family:'Share Tech Mono';color:var(--text2)}
+.agrd{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:11px}
+.full{grid-column:1/-1}
+.ld{text-align:center;padding:26px;color:var(--muted);font-family:'Share Tech Mono';font-size:.7rem}
+footer{text-align:center;padding:13px;border-top:1px solid var(--border);font-size:.59rem;color:var(--muted);letter-spacing:1.5px;margin-top:6px}
+@keyframes fu{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo">
+    <span style="font-size:1.4rem">&#x1F6A2;</span>
+    <div><div class="l1">SMARTCONTAINER RISK ENGINE</div><div class="l2">AI-Powered Inspection Prioritization &middot; HackaMINeD 2026</div></div>
+  </div>
+  <nav class="nav">
+    <button class="nav-btn active" onclick="showPage('ov',this)">Overview</button>
+    <button class="nav-btn" onclick="showPage('an',this)">Analytics</button>
+    <button class="nav-btn" onclick="showPage('al',this)">&#x1F6A8; Alerts</button>
+    <button class="nav-btn" onclick="showPage('ao',this)">&#x26A0; Anomaly</button>
+    <button class="nav-btn" onclick="showPage('rc',this)">&#x1F4CB; Records</button>
+  </nav>
+  <div class="tr">
+    <div class="uinfo"><div class="uf">&#x1F4C4; <span id="uf"></span></div><div class="ut">&#x1F550; <span id="ut"></span></div></div>
+    <div class="live"><span class="ldot"></span>LIVE</div>
+    <button class="tb-btn" id="tbtn" onclick="toggleTheme()" style="font-size:.85rem;padding:4px 8px">&#x1F319;</button>
+    <button class="tb-btn" onclick="refreshAll()">&#x27F3; Refresh</button>
+  </div>
+</div>
+<div class="main">
+
+<div id="page-ov" class="page active">
+  <div class="slbl">Operational Summary</div>
+  <div class="kgrid">
+    <div class="kpi total"><div class="kv" id="kt">-</div><div class="klbl">Total Containers</div><div class="kpct">Real-Time Batch</div></div>
+    <div class="kpi crit"><div class="kv" id="kc">-</div><div class="klbl">Critical</div><div class="kpct" id="kcp">-</div></div>
+    <div class="kpi low"><div class="kv" id="kl">-</div><div class="klbl">Low Risk</div><div class="kpct" id="klp">-</div></div>
+    <div class="kpi clr"><div class="kv" id="kg">-</div><div class="klbl">Clear</div><div class="kpct" id="kgp">-</div></div>
+    <div class="kpi anom"><div class="kv" id="ka">-</div><div class="klbl">Anomalies</div><div class="kpct">IsoForest flagged</div></div>
+  </div>
+  <div class="slbl">Model Performance</div>
+  <div class="mgrid">
+    <div class="mc"><div class="mv g" id="mm">-</div><div class="mlbl">Macro F1 Score</div><div class="msub">Primary &middot; all 3 classes</div></div>
+    <div class="mc"><div class="mv r" id="mf">-</div><div class="mlbl">F1 &mdash; Critical Class</div><div class="msub">Mentor focus metric</div></div>
+    <div class="mc"><div class="mv r" id="mr">-</div><div class="mlbl">Recall &mdash; Critical</div><div class="msub">% of Critical caught</div></div>
+    <div class="mc"><div class="mv b" id="mw">-</div><div class="mlbl">Weighted F1</div><div class="msub">Class-size weighted</div></div>
+  </div>
+  <div class="r-map">
+    <div class="card">
+      <div class="ctitle">Origin Country Risk Map <span style="font-weight:400;color:var(--muted);font-size:.58rem;margin-left:8px">hover for details &middot; <span style="color:var(--crit)">&#9632;</span> critical &gt; 10</span></div>
+      <svg id="wmap"></svg>
+      <div class="mleg">
+        Legend:
+        <span style="display:flex;align-items:center;gap:4px"><span class="ldot2" style="background:#0d2218"></span>No data</span>
+        <span style="display:flex;align-items:center;gap:4px"><span class="ldot2" style="background:#00c97a"></span>Low risk</span>
+        <span style="display:flex;align-items:center;gap:4px"><span class="ldot2" style="background:#fb8c00"></span>Med risk</span>
+        <span style="display:flex;align-items:center;gap:4px"><span class="ldot2" style="background:#e53935"></span>Critical &gt; 10</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ctitle">Risk Distribution</div>
+      <div class="dwrap">
+        <svg id="dsv" width="158" height="158" viewBox="0 0 158 158"></svg>
+        <div class="dcent"><div class="dcn" id="dcn">-</div><div class="dcl">containers</div></div>
+      </div>
+      <div id="dleg"></div>
+    </div>
+  </div>
+  <div class="r-charts">
+    <div class="card">
+      <div class="ctitle">Risk Level Distribution</div>
+      <div id="rldwrap"><div class="ld">Loading&hellip;</div></div>
+    </div>
+    <div class="card">
+      <div class="ctitle">Destination Port &mdash; Avg Risk Score</div>
+      <div id="pbars" style="overflow-y:auto;max-height:245px"><div class="ld">Loading&hellip;</div></div>
+    </div>
+    <div class="card">
+      <div class="ctitle">P(Critical) Score Distribution</div>
+      <div id="rsdwrap"><div class="ld">Loading&hellip;</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="page-an" class="page">
+  <div class="slbl">Deep Analytics</div>
+  <div class="agrd">
+    <div class="card"><div class="ctitle">Risk by Trade Regime</div><div id="regime"><div class="ld">Loading&hellip;</div></div></div>
+    <div class="card"><div class="ctitle">Top Shipping Lines by Avg Risk Score</div><div id="shipping" style="overflow-y:auto;max-height:260px"><div class="ld">Loading&hellip;</div></div></div>
+    <div class="card full"><div class="ctitle">Country Risk Summary (sorted by Critical %)</div>
+      <div class="twrap" style="max-height:310px"><table><thead><tr>
+        <th>Country</th><th>Total</th><th>Critical</th><th>Low Risk</th><th>Clear</th><th>Crit %</th><th>Avg Risk</th><th>Anomalies</th>
+      </tr></thead><tbody id="ctbl"><tr><td colspan="8" class="ld">Loading&hellip;</td></tr></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<div id="page-al" class="page">
+  <div class="ahdr"><div class="slbl" style="margin-bottom:0">&#x1F6A8; Critical Container Alerts</div><span class="cbadge" id="abadge">- CRITICAL</span></div>
+  <div class="agrid" id="agrid"><div class="ld">Loading&hellip;</div></div>
+</div>
+
+<div id="page-ao" class="page">
+  <div class="slbl">Anomaly Detection Analysis</div>
+  <div class="card" style="margin-bottom:13px">
+    <div class="ctitle">Hybrid Anomaly System</div>
+    <p style="font-size:.73rem;color:var(--text2);line-height:1.65;margin-bottom:13px">
+      <strong style="color:#6ea8ff">Isolation Forest</strong> (ML) flags statistically unusual containers.
+      <strong style="color:#6ea8ff">Rule-based signals</strong> catch known fraud patterns.
+      The IsoForest decision score is a direct model feature (<em>iso_anomaly_score</em>).
+    </p>
+    <div class="cgrid">
+      <div class="ccard cc-ca"><div class="cv" id="aca" style="color:var(--crit)">-</div><div class="cl">Critical + Anomaly</div><div class="cd">High risk AND unusual. Top priority.</div></div>
+      <div class="ccard cc-co"><div class="cv" id="aco" style="color:#ff8a80">-</div><div class="cl">Critical, No Anomaly</div><div class="cd">High risk via known patterns.</div></div>
+      <div class="ccard cc-ga"><div class="cv" id="aga" style="color:var(--pur)">-</div><div class="cl">Clear + Anomaly</div><div class="cd">Unusual but model says clear.</div></div>
+      <div class="ccard cc-go"><div class="cv" id="ago" style="color:var(--clr)">-</div><div class="cl">Clear, No Anomaly</div><div class="cd">Genuinely normal containers.</div></div>
+    </div>
+  </div>
+  <div class="slbl">Clear + Anomaly &mdash; Soft Watch List</div>
+  <div class="swgrid" id="swgrid"><div class="ld">Loading&hellip;</div></div>
+</div>
+
+<div id="page-rc" class="page">
+  <div class="slbl">Container Records</div>
+  <div class="tctrl">
+    <input class="srch" id="srch" type="text" placeholder="Search ID, country, port&hellip;" oninput="filterTbl()">
+    <button class="fbtn on"  id="f0" onclick="setF('all',this)">ALL</button>
+    <button class="fbtn fc"  id="f1" onclick="setF('Critical',this)">CRITICAL</button>
+    <button class="fbtn fl"  id="f2" onclick="setF('Low Risk',this)">LOW RISK</button>
+    <button class="fbtn fg"  id="f3" onclick="setF('Clear',this)">CLEAR</button>
+    <span class="rct" id="rct"></span>
+    <div class="dlks">
+      <a class="dlk" id="dlcsv" href="/download/predictions">&#x2B07; Download CSV</a>
+      <a class="dlk" href="/download/report">&#x1F4C4; Report</a>
+    </div>
+  </div>
+  <div class="twrap">
+    <table>
+      <thead><tr>
+        <th>Container ID</th><th>Risk Score</th><th>Risk Level</th>
+        <th>Anomaly</th><th>P(Crit)</th><th>Origin</th><th>Port</th><th>Explanation</th>
+      </tr></thead>
+      <tbody id="tbdy"><tr><td colspan="8" class="ld">Loading&hellip;</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+</div>
+<footer>SmartContainer Risk Engine v2 &middot; HackaMINeD-2026 &middot; HistGradientBoosting + IsoForest &middot; Macro F1 = <span id="frf1">-</span> &middot; <span id="frrows">-</span> containers</footer>
+
+<div class="mtt" id="mtt">
+  <div class="ttc" id="ttcc">-</div>
+  <div class="ttr"><span class="ttl">Total</span><span class="ttv" id="ttt" style="color:#7ab3ff">-</span></div>
+  <div class="ttr"><span class="ttl">Critical</span><span class="ttv" id="ttc" style="color:var(--crit)">-</span></div>
+  <div class="ttr"><span class="ttl">Low Risk</span><span class="ttv" id="ttl" style="color:var(--low)">-</span></div>
+  <div class="ttr"><span class="ttl">Clear</span><span class="ttv" id="ttg" style="color:var(--clr)">-</span></div>
+  <div class="ttr"><span class="ttl">Avg Risk Score</span><span class="ttv" id="tta">-</span></div>
+  <div class="ttr"><span class="ttl">Anomalies</span><span class="ttv" id="ttan" style="color:var(--pur)">-</span></div>
+</div>
+
+<script>
+const ISO2={AF:4,AL:8,DZ:12,AO:24,AR:32,AM:51,AU:36,AT:40,AZ:31,BD:50,BY:112,BE:56,BJ:204,BO:68,BA:70,BR:76,BG:100,BF:854,BI:108,KH:116,CM:120,CA:124,CF:140,TD:148,CL:152,CN:156,CO:170,CD:180,CI:384,HR:191,CU:192,CZ:203,DK:208,DO:214,EC:218,EG:818,ER:232,EE:233,ET:231,FI:246,FR:250,GE:268,DE:276,GH:288,GR:300,GT:320,GN:324,HT:332,HN:340,HU:348,IN:356,ID:360,IR:364,IQ:368,IE:372,IL:376,IT:380,JP:392,JO:400,KZ:398,KE:404,KP:408,KR:410,KW:414,KG:417,LA:418,LV:428,LB:422,LY:434,LT:440,MK:807,MG:450,MW:454,MY:458,ML:466,MX:484,MD:498,MN:496,MA:504,MZ:508,MM:104,NP:524,NL:528,NZ:554,NI:558,NG:566,NO:578,OM:512,PK:586,PA:591,PY:600,PE:604,PH:608,PL:616,PT:620,QA:634,RO:642,RU:643,SA:682,SN:686,RS:688,SO:706,ZA:710,ES:724,LK:144,SD:736,SE:752,CH:756,SY:760,TW:158,TZ:834,TH:764,TG:768,TN:788,TR:792,UG:800,UA:804,AE:784,GB:826,US:840,UY:858,UZ:860,VN:704,YE:887,ZM:894,ZW:716};
+const FINICE={weight_discrepancy_pct:'Weight Discrepancy %',dwell_time:'Dwell Time (hrs)',weight_over_declared:'Weight Over-Declared',log_declared_weight:'Log Declared Weight',importer_risk_rate:'Importer Risk Rate',hs_chapter:'HS Code Chapter',declaration_month:'Declaration Month',weight_discrepancy_raw:'Weight Discrepancy Raw',iso_anomaly_score:'ISO Anomaly Score',composite_anomaly:'Composite Anomaly',origin_risk_rate:'Origin Risk Rate',log_value_per_kg:'Log Value/kg',value_per_kg:'Value/kg',dwell_time_zscore:'Dwell Z-Score',is_sensitive_hs:'Sensitive HS',high_dwell:'High Dwell Flag'};
+const FICOLS=['#e53935','#fb8c00','#ffd600','#00c97a','#2979ff','#9c6bff','#00bcd4','#ff4081'];
+let allRows=[],curF='all',curS='';
+
+function toggleTheme(){
+  const h=document.documentElement,dk=h.getAttribute('data-theme')==='dark';
+  h.setAttribute('data-theme',dk?'light':'dark');
+  document.getElementById('tbtn').textContent=dk?'☀️':'🌙';
+  loadMap();
+}
+function showPage(n,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+n).classList.add('active');
+  if(btn)btn.classList.add('active');
+  if(n==='al')loadAlerts();if(n==='ao')loadAnomaly();
+  if(n==='an')loadAnalytics();if(n==='rc'&&!allRows.length)loadRecs();
+}
+function refreshAll(){
+  allRows=[];loadStats();loadMap();loadRLD();loadPorts();loadRSD();
+  const a=document.querySelector('.page.active');
+  if(a){const n=a.id.replace('page-','');showPage(n,null);}
+}
+function animN(id,t,d=850){
+  const el=document.getElementById(id);if(!el)return;
+  const t0=performance.now(),fmt=n=>n>=1000?n.toLocaleString():String(n);
+  (function s(now){const p=Math.min((now-t0)/d,1),e=1-Math.pow(1-p,3);el.textContent=fmt(Math.round(e*t));if(p<1)requestAnimationFrame(s);})(t0);
+}
+function loadStats(){
+  fetch('/api/stats').then(r=>r.json()).then(s=>{
+    if(s.error)return;
+    const t=s.total||1;
+    animN('kt',s.total);animN('kc',s.critical);animN('kl',s.low_risk);animN('kg',s.clear);animN('ka',s.anomalies);
+    document.getElementById('kcp').textContent=(s.critical/t*100).toFixed(1)+'%';
+    document.getElementById('klp').textContent=(s.low_risk/t*100).toFixed(1)+'%';
+    document.getElementById('kgp').textContent=(s.clear/t*100).toFixed(1)+'%';
+    const f=v=>typeof v==='number'?v.toFixed(4):'N/A';
+    document.getElementById('mm').textContent=f(s.macro_f1);
+    document.getElementById('mf').textContent=f(s.f1_critical);
+    document.getElementById('mr').textContent=f(s.recall_critical);
+    document.getElementById('mw').textContent=f(s.weighted_f1);
+    document.getElementById('frf1').textContent=f(s.macro_f1);
+    document.getElementById('frrows').textContent=s.total.toLocaleString();
+    document.getElementById('aca').textContent=(s.crit_anomaly||0).toLocaleString();
+    document.getElementById('aco').textContent=Math.max((s.critical||0)-(s.crit_anomaly||0),0).toLocaleString();
+    document.getElementById('aga').textContent=(s.clear_anomaly||0).toLocaleString();
+    document.getElementById('ago').textContent=Math.max((s.clear||0)-(s.clear_anomaly||0),0).toLocaleString();
+    document.getElementById('abadge').textContent=(s.critical||0).toLocaleString()+' CRITICAL';
+    const fn=s.uploaded_file||'-';
+    document.getElementById('uf').textContent=fn.length>30?fn.slice(0,27)+'…':fn;
+    document.getElementById('ut').textContent=s.uploaded_at||'-';
+    drawDonut(s);
+  });
+}
+function drawDonut(s){
+  const data=[{l:'Critical',v:s.critical,c:'#e53935'},{l:'Low Risk',v:s.low_risk,c:'#fb8c00'},{l:'Clear',v:s.clear,c:'#00c97a'}];
+  const tot=data.reduce((a,d)=>a+d.v,0)||1;
+  document.getElementById('dcn').textContent=tot.toLocaleString();
+  const svg=document.getElementById('dsv'),cx=79,cy=79,r=68,ir=47;let ang=-Math.PI/2,h='';
+  data.forEach(d=>{if(!d.v)return;const a=(d.v/tot)*Math.PI*2,x1=cx+r*Math.cos(ang),y1=cy+r*Math.sin(ang),x2=cx+r*Math.cos(ang+a),y2=cy+r*Math.sin(ang+a),lg=a>Math.PI?1:0,xi1=cx+ir*Math.cos(ang),yi1=cy+ir*Math.sin(ang),xi2=cx+ir*Math.cos(ang+a),yi2=cy+ir*Math.sin(ang+a);h+=`<path d="M${x1},${y1} A${r},${r} 0 ${lg},1 ${x2},${y2} L${xi2},${yi2} A${ir},${ir} 0 ${lg},0 ${xi1},${yi1} Z" fill="${d.c}" stroke="#060a12" stroke-width="2.5" opacity=".92"/>`;ang+=a;});
+  svg.innerHTML=h;
+  document.getElementById('dleg').innerHTML=data.map(d=>`<div class="dlr"><span style="display:flex;align-items:center"><span class="dld" style="background:${d.c}"></span>${d.l}</span><span class="dlc">${(d.v||0).toLocaleString()} (${(d.v/tot*100).toFixed(1)}%)</span></div>`).join('');
+}
+function loadMap(){
+  const svgEl=document.getElementById('wmap'),svg=d3.select(svgEl);svg.selectAll('*').remove();
+  const w=svgEl.clientWidth||880,h=318;svg.attr('viewBox',`0 0 ${w} ${h}`);
+  const dk=document.documentElement.getAttribute('data-theme')==='dark';
+  const proj=d3.geoNaturalEarth1();
+  const pf=d3.geoPath().projection(proj),tt=document.getElementById('mtt');
+  Promise.all([d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json'),fetch('/api/country_stats').then(r=>r.json())]).then(([world,cs])=>{
+    const featuresData=topojson.feature(world,world.objects.countries);
+    proj.fitExtent([[5, 5], [w-5, h-5]], featuresData);
+    const lk={};cs.forEach(d=>{const n=ISO2[d.Origin_Country];if(n)lk[n]=d;});
+    const gs=d3.scaleSequential().domain([0,100]).interpolator(d3.interpolateRgbBasis([dk?'#0d2218':'#c8e8d8','#00c97a','#fb8c00']));
+    const nd=dk?'#0d1828':'#dce8f0',stk=dk?'#182540':'#c0d0e8';
+    svg.append('path').datum(d3.geoGraticule()()).attr('d',pf).attr('fill','none').attr('stroke',dk?'rgba(24,37,64,.5)':'rgba(160,190,220,.5)').attr('stroke-width',.3);
+    svg.append('g').selectAll('path').data(featuresData.features).join('path')
+      .attr('class','cpath').attr('d',pf)
+      .attr('fill',d=>{const st=lk[+d.id];if(!st)return nd;if((st.critical||0)>10)return '#e53935';return gs(st.avg_risk_score||0);})
+      .attr('stroke',stk)
+      .on('mousemove',(ev,d)=>{const st=lk[+d.id];if(!st){tt.style.display='none';return;}tt.style.display='block';tt.style.left=(ev.clientX+16)+'px';tt.style.top=(ev.clientY-10)+'px';document.getElementById('ttcc').textContent=st.Origin_Country;document.getElementById('ttt').textContent=(st.total||0).toLocaleString();document.getElementById('ttc').textContent=(st.critical||0).toLocaleString();document.getElementById('ttl').textContent=(st.low_risk||0).toLocaleString();document.getElementById('ttg').textContent=(st.clear||0).toLocaleString();document.getElementById('tta').textContent=(st.avg_risk_score||0).toFixed(1);document.getElementById('ttan').textContent=(st.anomalies||0).toLocaleString();})
+      .on('mouseleave',()=>{tt.style.display='none';});
+  }).catch(()=>{svg.append('text').attr('x','50%').attr('y','50%').attr('text-anchor','middle').attr('fill','#4a6585').attr('font-size',11).text('World map requires internet connection.');});
+}
+function loadRLD(){
+  fetch('/api/stats').then(r=>r.json()).then(s=>{
+    if(s.error){document.getElementById('rldwrap').innerHTML='<div class="ld">No data</div>';return;}
+    const cats=[
+      {l:'Clear',v:s.clear||0,c:'#00c97a'},
+      {l:'Low Risk',v:s.low_risk||0,c:'#fb8c00'},
+      {l:'Critical',v:s.critical||0,c:'#e53935'},
+    ];
+    const tot=s.total||1,maxV=Math.max(...cats.map(d=>d.v),1);
+    let html='<div style="margin-bottom:14px">';
+    cats.forEach(d=>{
+      const pct=(d.v/tot*100).toFixed(1),bw=((d.v/maxV)*100).toFixed(1);
+      html+='<div style="margin-bottom:13px">'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">'+
+          '<span style="font-size:.72rem;color:var(--text);font-weight:500">'+d.l+'</span>'+
+          '<span style="font-family:monospace;font-size:.68rem;color:'+d.c+'">'+d.v.toLocaleString()+
+            ' <span style="color:var(--muted)">('+pct+'%)</span></span>'+
+        '</div>'+
+        '<div style="background:var(--bg3);border-radius:5px;height:30px;overflow:hidden;border:1px solid var(--border)">'+
+          '<div class="rld-bar" data-w="'+bw+'%" style="width:0%;height:100%;background:'+d.c+'22;border-left:3px solid '+d.c+';display:flex;align-items:center;padding-left:10px;transition:width 1s cubic-bezier(.16,1,.3,1)">'+
+            '<span style="font-family:monospace;font-size:.65rem;color:'+d.c+'">'+pct+'%</span>'+
+          '</div>'+
+        '</div>'+
+      '</div>';
+    });
+    html+='</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">';
+    cats.forEach(d=>{
+      const pct=(d.v/tot*100).toFixed(1);
+      html+='<div style="background:var(--bg3);border:1px solid '+d.c+'33;border-radius:7px;padding:8px;text-align:center">'+
+        '<div style="font-family:monospace;font-size:1.1rem;color:'+d.c+';font-weight:700">'+d.v.toLocaleString()+'</div>'+
+        '<div style="font-size:.55rem;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;margin-top:2px">'+d.l+'</div>'+
+      '</div>';
+    });
+    html+='</div>';
+    document.getElementById('rldwrap').innerHTML=html;
+    setTimeout(()=>document.querySelectorAll('.rld-bar').forEach(e=>e.style.width=e.dataset.w),120);
+  });
+}
+function loadPorts(){
+  fetch('/api/port_stats').then(r=>r.json()).then(data=>{
+    if(!data.length){document.getElementById('pbars').innerHTML='<div class="ld">No data</div>';return;}
+    document.getElementById('pbars').innerHTML=data.map(d=>{const col=d.avg_risk_score>65?'#e53935':d.avg_risk_score>15?'#fb8c00':'#00c97a';return`<div class="hrow"><div class="hname">${d.Destination_Port}</div><div class="htrack"><div class="hfill" style="width:0%;background:${col}1a;border-left:2px solid ${col}" data-w="${d.avg_risk_score.toFixed(1)}%"><span class="hscore" style="color:${col}">${d.avg_risk_score.toFixed(1)}</span></div></div><div class="hct">${d.total}</div></div>`;}).join('');
+    setTimeout(()=>document.querySelectorAll('.hfill').forEach(e=>e.style.width=e.dataset.w),120);
+  });
+}
+function loadRSD(){
+  fetch('/api/predictions?limit=10000').then(r=>r.json()).then(rows=>{
+    if(!rows.length){document.getElementById('rsdwrap').innerHTML='<div class="ld">No data</div>';return;}
+    // Use P_Critical (model probability) — more meaningful than Risk_Score which is heavily zero-skewed
+    const bk=Array(20).fill(0);
+    rows.forEach(r=>{const pc=parseFloat(r.P_Critical||0);const i=Math.min(Math.floor(pc*20),19);bk[i]++;});
+    const maxB=Math.max(...bk,1),tot=rows.length;
+    const cf=i=>i<3?'#00c97a':i<13?'#fb8c00':'#e53935';
+    const zC=rows.filter(r=>parseFloat(r.P_Critical||0)<0.15).length;
+    const zL=rows.filter(r=>{const p=parseFloat(r.P_Critical||0);return p>=0.15&&p<0.65;}).length;
+    const zK=rows.filter(r=>parseFloat(r.P_Critical||0)>=0.65).length;
+    document.getElementById('rsdwrap').innerHTML=`<div class="rsd-chart" id="rsdc"></div><div class="rsd-xl"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div><div class="rsd-zn"><span class="rsd-z"><span class="rsd-zd" style="background:#00c97a"></span>Low P(Crit) &lt;15%</span><span class="rsd-z"><span class="rsd-zd" style="background:#fb8c00"></span>Mid 15-65%</span><span class="rsd-z"><span class="rsd-zd" style="background:#e53935"></span>High &gt;65%</span></div><div class="rsd-sm"><div class="rsd-sb"><div class="rsd-sv" style="color:#00c97a">${zC.toLocaleString()}</div><div class="rsd-sl">Low P(Crit)</div></div><div class="rsd-sb"><div class="rsd-sv" style="color:#fb8c00">${zL.toLocaleString()}</div><div class="rsd-sl">Mid P(Crit)</div></div><div class="rsd-sb"><div class="rsd-sv" style="color:#e53935">${zK.toLocaleString()}</div><div class="rsd-sl">High P(Crit)</div></div></div>`;
+    const ch=document.getElementById('rsdc');bk.forEach((b,i)=>{const col=cf(i),g=document.createElement('div');g.className='rsd-col';g.innerHTML=`<div class="rsd-bar" style="height:0%;background:${col};opacity:.82" id="rb${i}" data-h="${(b/maxB*100).toFixed(1)}%"></div><div class="rsd-tip">${(i*5)}%-${((i+1)*5)}%: <strong>${b.toLocaleString()}</strong> (${(b/tot*100).toFixed(1)}%)</div>`;ch.appendChild(g);});
+    setTimeout(()=>{for(let i=0;i<20;i++){const e=document.getElementById('rb'+i);if(e)e.style.height=e.dataset.h;}},120);
+  });
+}
+function loadAlerts(){
+  fetch('/api/critical').then(r=>r.json()).then(rows=>{
+    const g=document.getElementById('agrid');if(!rows.length){g.innerHTML='<div class="ld">No critical containers.</div>';return;}
+    g.innerHTML=rows.map((r,i)=>`<div class="acard" style="animation-delay:${Math.min(i*.03,.5)}s"><div class="atop"><span class="aid">&#x1F4E6; ${r.Container_ID}</span><span class="asc">${(r.Risk_Score||0).toFixed(1)}<span> / 100</span></span></div><div class="tags"><span class="tag tc">CRITICAL</span>${r.Anomaly_Flag==1||r.Anomaly_Flag==='1'?'<span class="tag ta">&#x26A0; ANOMALY</span>':''}<span class="tag tp">P=${((r.P_Critical||0)*100).toFixed(1)}%</span>${r.Origin_Country?`<span class="tag tg">${r.Origin_Country}</span>`:''}</div><div class="aex">${r.Explanation_Summary||''}</div><div class="amet">${r.Destination_Port?`<span>&#x2192; ${r.Destination_Port}</span>`:''} ${r.Trade_Regime?`<span>${r.Trade_Regime}</span>`:''}</div><div class="sbar"><div class="sbf" style="width:${Math.min(r.Risk_Score||0,100)}%"></div></div></div>`).join('');
+  });
+}
+function loadAnomaly(){
+  fetch('/api/predictions?level=Clear&limit=200').then(r=>r.json()).then(rows=>{
+    const sw=rows.filter(r=>r.Anomaly_Flag==1||r.Anomaly_Flag==='1'),g=document.getElementById('swgrid');
+    if(!sw.length){g.innerHTML='<div class="ld">No Clear+Anomaly containers.</div>';return;}
+    g.innerHTML=sw.map((r,i)=>`<div class="swcard" style="animation-delay:${Math.min(i*.03,.5)}s"><div class="atop"><span class="aid">&#x1F4E6; ${r.Container_ID}</span><span style="font-family:'Share Tech Mono';color:var(--pur);font-size:.98rem">${(r.Risk_Score||0).toFixed(1)}</span></div><div class="tags"><span class="tag" style="background:rgba(0,201,122,.1);color:var(--clr);border:1px solid rgba(0,201,122,.22)">CLEAR</span><span class="tag ta">&#x26A0; ANOMALY</span>${r.Origin_Country?`<span class="tag tg">${r.Origin_Country}</span>`:''}</div><div class="aex">${r.Explanation_Summary||''}</div></div>`).join('');
+  });
+}
+function loadRecs(){fetch('/api/predictions?limit=500').then(r=>r.json()).then(rows=>{allRows=rows;renderTbl();});}
+function setF(f,btn){
+  curF=f;document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('on'));btn.classList.add('on');
+  const lk=document.getElementById('dlcsv');
+  if(f==='all'){lk.href='/download/predictions';lk.textContent='&#x2B07; Download CSV';}
+  else{lk.href='/download/predictions?level='+encodeURIComponent(f);lk.textContent='&#x2B07; Download '+f+' CSV';}
+  renderTbl();
+}
+function filterTbl(){curS=document.getElementById('srch').value;renderTbl();}
+function renderTbl(){
+  let rows=[...allRows];
+  if(curF!=='all')rows=rows.filter(r=>r.Risk_Level===curF);
+  if(curS){const q=curS.toLowerCase();rows=rows.filter(r=>String(r.Container_ID).toLowerCase().includes(q)||(r.Explanation_Summary||'').toLowerCase().includes(q)||(r.Origin_Country||'').toLowerCase().includes(q)||(r.Destination_Port||'').toLowerCase().includes(q));}
+  document.getElementById('rct').textContent=rows.length.toLocaleString()+' rows';
+  const bc=l=>l==='Critical'?'lvc':l==='Low Risk'?'lvl':'lvg',sc=s=>s>=65?'rsc':s>=5?'rsl':'rsg';
+  document.getElementById('tbdy').innerHTML=rows.slice(0,200).map(r=>`<tr class="${r.Risk_Level==='Critical'?'rc':''}"><td class="mo">${r.Container_ID}</td><td><span class="${sc(r.Risk_Score||0)}">${(r.Risk_Score||0).toFixed(2)}</span></td><td><span class="lv ${bc(r.Risk_Level)}">${r.Risk_Level}</span></td><td><span class="${r.Anomaly_Flag==1||r.Anomaly_Flag==='1'?'any':'ann'}">${r.Anomaly_Flag==1||r.Anomaly_Flag==='1'?'&#x26A0; YES':'-'}</span></td><td style="font-family:'Share Tech Mono';color:${(r.P_Critical||0)>.5?'#ff8a80':'var(--muted)'}">${((r.P_Critical||0)*100).toFixed(1)}%</td><td class="mo">${r.Origin_Country||'-'}</td><td class="mo">${r.Destination_Port||'-'}</td><td class="ec" title="${(r.Explanation_Summary||'').replace(/"/g,"'")}">${r.Explanation_Summary||''}</td></tr>`).join('');
+}
+function loadAnalytics(){
+  fetch('/api/predictions?limit=10000').then(r=>r.json()).then(rows=>{
+    if(!rows.length)return;
+    const rm={};rows.forEach(r=>{const k=r.Trade_Regime||'Unknown';if(!rm[k])rm[k]={C:0,L:0,G:0};rm[k][r.Risk_Level==='Critical'?'C':r.Risk_Level==='Low Risk'?'L':'G']++;});
+    document.getElementById('regime').innerHTML=Object.entries(rm).map(([k,v])=>{const tot=(v.C+v.L+v.G)||1,cp=(v.C/tot*100).toFixed(1),lp=(v.L/tot*100).toFixed(1),gp=(v.G/tot*100).toFixed(1);return`<div style="margin-bottom:15px"><div style="display:flex;justify-content:space-between;font-size:.71rem;margin-bottom:4px"><span style="color:var(--text)">${k}</span><span style="font-family:'Share Tech Mono';color:var(--muted)">${tot.toLocaleString()}</span></div><div style="display:flex;border-radius:4px;overflow:hidden;height:18px"><div style="width:${gp}%;background:rgba(0,201,122,.28)" title="Clear ${gp}%"></div><div style="width:${lp}%;background:rgba(251,140,0,.32)" title="Low ${lp}%"></div><div style="width:${cp}%;background:rgba(229,57,53,.42)" title="Crit ${cp}%"></div></div><div style="display:flex;gap:10px;margin-top:3px;font-size:.61rem;color:var(--muted)"><span style="color:var(--clr)">&#9632; Clear ${gp}%</span><span style="color:var(--low)">&#9632; Low ${lp}%</span><span style="color:var(--crit)">&#9632; Crit ${cp}%</span></div></div>`;}).join('');
+    const lm={};rows.forEach(r=>{const k=r.Shipping_Line||'Unknown';if(!lm[k])lm[k]={n:0,s:0};lm[k].n++;lm[k].s+=(r.Risk_Score||0);});
+    const lines=Object.entries(lm).map(([k,v])=>({name:k,avg:(v.s/v.n).toFixed(1),n:v.n})).sort((a,b)=>b.avg-a.avg).slice(0,12);
+    document.getElementById('shipping').innerHTML=lines.map(l=>{const col=+l.avg>65?'#e53935':+l.avg>15?'#fb8c00':'#00c97a';return`<div class="hrow"><div class="hname" style="font-size:.6rem">${l.name.replace('LINE_MODE_','M').replace('LINE_','')}</div><div class="htrack"><div class="hfill" style="width:0%;background:${col}1a;border-left:2px solid ${col}" data-w="${l.avg}%"><span class="hscore" style="color:${col}">${l.avg}</span></div></div><div class="hct">${l.n}</div></div>`;}).join('');
+    setTimeout(()=>document.querySelectorAll('.hfill').forEach(e=>e.style.width=e.dataset.w),120);
+    fetch('/api/country_stats').then(r=>r.json()).then(cs=>{document.getElementById('ctbl').innerHTML=cs.sort((a,b)=>(b.critical_pct||0)-(a.critical_pct||0)).map(d=>{const p=d.critical_pct||0,col=p>30?'var(--crit)':p>10?'var(--low)':'var(--clr)';return`<tr class="${p>30?'rc':''}"><td class="mo">${d.Origin_Country}</td><td class="mo">${(d.total||0).toLocaleString()}</td><td style="color:var(--crit);font-family:'Share Tech Mono'">${(d.critical||0).toLocaleString()}</td><td style="color:var(--low);font-family:'Share Tech Mono'">${(d.low_risk||0).toLocaleString()}</td><td style="color:var(--clr);font-family:'Share Tech Mono'">${(d.clear||0).toLocaleString()}</td><td style="color:${col};font-family:'Share Tech Mono';font-weight:700">${p}%</td><td class="mo">${d.avg_risk_score||0}</td><td style="color:var(--pur);font-family:'Share Tech Mono'">${(d.anomalies||0).toLocaleString()}</td></tr>`;}).join('');});
+  });
+}
+loadStats();loadMap();loadRLD();loadPorts();loadRSD();
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+============================================================
+  SmartContainer Risk Engine v2 — Evaluation Report
+============================================================
+
+DATASET
+  Training rows     : 43,200
+  Validation rows   : 10,800
+  Features used     : 22
+
+MODEL
+  Primary           : HistGradientBoostingClassifier
+  Anomaly Detector  : IsolationForest (contamination=0.05)
+  Class Weights     : Clear=1, Low Risk=4, Critical=50
+  Strategy          : ISO score fed as feature into classifier
+
+EVALUATION METRICS (VALIDATION SET)
+  Macro F1          : 0.9991   <- PRIMARY METRIC
+  Weighted F1       : 0.9992
+  ROC-AUC (OvR)     : 1.0000
+
+  CRITICAL CLASS (key focus per mentor guidance)
+  F1_Critical       : 1.0000
+  Recall_Critical   : 1.0000   <- catches missed cases
+  Precision_Critical: 1.0000
+
+PER-CLASS BREAKDOWN
+  Class           Precision       Recall           F1
+  --------------------------------------------------
+  Clear              0.9992       0.9998       0.9995
+  Low Risk           0.9991       0.9968       0.9980
+  Critical           1.0000       1.0000       1.0000
+
+CONFUSION MATRIX (rows=Actual, cols=Predicted)
+                    Clear   Low Risk   Critical
+  Clear              8467          2          0
+  Low Risk              7       2215          0
+  Critical              0          0        109
+
+============================================================
